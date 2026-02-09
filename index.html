@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RightsLens AI - Legal Copilot for Creators</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Work+Sans:wght@300;400;500;600;700&display=swap');
+    
+    body {
+      font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    
+    .font-display {
+      font-family: 'DM Serif Display', Georgia, serif;
+    }
+    
+    .gradient-text {
+      background: linear-gradient(135deg, #1e3a8a 0%, #0891b2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .noise-texture {
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .noise-texture::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' /%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-20px); }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(8, 145, 178, 0.3); }
+      50% { box-shadow: 0 0 40px rgba(8, 145, 178, 0.6); }
+    }
+    
+    @keyframes scan {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100%); }
+    }
+    
+    .animate-float {
+      animation: float 6s ease-in-out infinite;
+    }
+    
+    .animate-pulse-glow {
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+    
+    .glass-effect {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+    
+    .feature-card {
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .feature-card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(30, 58, 138, 0.15);
+    }
+    
+    .scanner-line {
+      animation: scan 2s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    
+    // Lucide React icons as SVG components
+    const Shield = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+      </svg>
+    );
+
+    const Sparkles = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+      </svg>
+    );
+
+    const FileText = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+    );
+
+    const AlertTriangle = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    );
+
+    const CheckCircle2 = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    );
+
+    const Lock = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+      </svg>
+    );
+
+    const Clock = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    );
+
+    const Users = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+      </svg>
+    );
+
+    const Download = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+      </svg>
+    );
+
+    const Search = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+      </svg>
+    );
+
+    const FileSearch = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 21h7a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v11m0 5l4.879-4.879m0 0a3 3 0 104.243-4.242 3 3 0 00-4.243 4.242z" />
+      </svg>
+    );
+
+    const Zap = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    );
+
+    const ArrowRight = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+      </svg>
+    );
+
+    const Menu = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    );
+
+    const X = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    );
+
+    const Palette = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+      </svg>
+    );
+
+    const Video = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+      </svg>
+    );
+
+    const Bot = ({ className }) => (
+      <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+      </svg>
+    );
+
+    const RightsLensLanding = () => {
+      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+      const [scrolled, setScrolled] = useState(false);
+
+      useEffect(() => {
+        const handleScroll = () => {
+          setScrolled(window.scrollY > 20);
+        };
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+      }, []);
+
+      const features = [
+        {
+          icon: <Sparkles className="w-6 h-6" />,
+          title: "AI Legal Interpreter",
+          description: "Translates complex policies into a 'Pre-Publication 60-Second Checklist'",
+          detail: "No more drowning in Terms of Service documents. Our AI reads the fine print and gives you actionable advice in plain English.",
+          visual: "chat"
+        },
+        {
+          icon: <Search className="w-6 h-6" />,
+          title: "Smart Content Risk Scan",
+          description: "Upload content to identify high-risk elements (trademarks, portraits, protected styles)",
+          detail: "Get instant risk assessment with clear next steps. Know what's safe before you publish.",
+          visual: "scanner"
+        },
+        {
+          icon: <FileText className="w-6 h-6" />,
+          title: "Automated Evidence Pack",
+          description: "One-click export of asset sources, license screenshots, and creation logs",
+          detail: "Professional documentation at your fingertips. Protect yourself with proof of originality and proper licensing.",
+          visual: "document"
+        }
+      ];
+
+      const personas = [
+        {
+          icon: <Palette className="w-8 h-8" />,
+          title: "Illustrators",
+          description: "Protect original styles and verify reference usage"
+        },
+        {
+          icon: <Video className="w-8 h-8" />,
+          title: "Video Creators",
+          description: "Clear music and footage rights instantly"
+        },
+        {
+          icon: <Bot className="w-8 h-8" />,
+          title: "AI Creators",
+          description: "Disclose AI use safely and manage composite copyrights"
+        }
+      ];
+
+      const pricingTiers = [
+        {
+          name: "The Hobbyist",
+          price: "Free",
+          description: "Perfect for getting started",
+          features: [
+            "3 Scans per month",
+            "Basic Risk Alerts",
+            "Community Support"
+          ],
+          cta: "Start Free",
+          highlighted: false
+        },
+        {
+          name: "The Professional",
+          price: "$29",
+          period: "/month",
+          description: "For serious creators",
+          features: [
+            "Unlimited Scans",
+            "Evidence Pack Export",
+            "Contract Templates",
+            "Priority Support",
+            "Advanced Risk Analysis"
+          ],
+          cta: "Start Free Trial",
+          highlighted: true
+        },
+        {
+          name: "The Agency",
+          price: "$99",
+          period: "/month",
+          description: "For teams and agencies",
+          features: [
+            "Everything in Pro",
+            "Multi-user Access",
+            "API Access",
+            "Custom Integrations",
+            "Dedicated Support"
+          ],
+          cta: "Contact Sales",
+          highlighted: false
+        }
+      ];
+
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-900 font-sans">
+          {/* Navigation */}
+          <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+            scrolled ? 'glass-effect shadow-lg' : 'bg-transparent'
+          }`}>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex justify-between items-center h-16 sm:h-20">
+                <div className="flex items-center space-x-2">
+                  <Shield className="w-7 h-7 sm:w-8 sm:h-8 text-blue-900" />
+                  <span className="font-display text-xl sm:text-2xl font-bold gradient-text">
+                    RightsLens AI
+                  </span>
+                </div>
+                
+                <div className="hidden md:flex items-center space-x-8">
+                  <a href="#features" className="text-slate-700 hover:text-blue-900 transition font-medium">Features</a>
+                  <a href="#use-cases" className="text-slate-700 hover:text-blue-900 transition font-medium">Use Cases</a>
+                  <a href="#pricing" className="text-slate-700 hover:text-blue-900 transition font-medium">Pricing</a>
+                  <a href="#resources" className="text-slate-700 hover:text-blue-900 transition font-medium">Resources</a>
+                  <button className="bg-gradient-to-r from-blue-900 to-cyan-600 text-white px-6 py-2.5 rounded-lg font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300">
+                    Start Free Risk Scan
+                  </button>
+                </div>
+
+                <button 
+                  className="md:hidden text-slate-700"
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                >
+                  {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                </button>
+              </div>
+            </div>
+
+            {mobileMenuOpen && (
+              <div className="md:hidden glass-effect border-t border-slate-200">
+                <div className="px-4 py-6 space-y-4">
+                  <a href="#features" className="block text-slate-700 hover:text-blue-900 transition font-medium">Features</a>
+                  <a href="#use-cases" className="block text-slate-700 hover:text-blue-900 transition font-medium">Use Cases</a>
+                  <a href="#pricing" className="block text-slate-700 hover:text-blue-900 transition font-medium">Pricing</a>
+                  <a href="#resources" className="block text-slate-700 hover:text-blue-900 transition font-medium">Resources</a>
+                  <button className="w-full bg-gradient-to-r from-blue-900 to-cyan-600 text-white px-6 py-3 rounded-lg font-semibold">
+                    Start Free Risk Scan
+                  </button>
+                </div>
+              </div>
+            )}
+          </nav>
+
+          {/* Hero Section */}
+          <section className="relative pt-32 pb-20 sm:pt-40 sm:pb-32 overflow-hidden noise-texture">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-900/5 via-transparent to-cyan-500/5"></div>
+            
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+              <div className="grid lg:grid-cols-2 gap-12 items-center">
+                <div className="space-y-8">
+                  <div className="inline-block">
+                    <div className="flex items-center space-x-2 bg-cyan-50 border border-cyan-200 rounded-full px-4 py-2 text-sm font-medium text-cyan-900">
+                      <Sparkles className="w-4 h-4" />
+                      <span>Trusted by Freelancers, Illustrators, and Video Creators</span>
+                    </div>
+                  </div>
+                  
+                  <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-tight">
+                    Publish with <span className="gradient-text">Confidence</span>.<br />
+                    Protect Your <span className="gradient-text">Creativity</span>.
+                  </h1>
+                  
+                  <p className="text-lg sm:text-xl text-slate-600 leading-relaxed max-w-xl">
+                    The AI-powered legal copilot for creators. Get a 60-second pre-publish risk check, generate evidence packs, and translate complex copyright rules into plain English.
+                  </p>
+                  
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex-1 max-w-md">
+                      <div className="relative">
+                        <input 
+                          type="text" 
+                          placeholder="Paste URL or upload content..."
+                          className="w-full px-6 py-4 rounded-xl border-2 border-slate-200 focus:border-blue-900 focus:outline-none text-slate-700 font-medium"
+                        />
+                        <button className="absolute right-2 top-1/2 -translate-y-1/2 bg-gradient-to-r from-blue-900 to-cyan-600 text-white px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition-all duration-300 flex items-center space-x-2">
+                          <span>Check Risk</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <p className="mt-2 text-sm text-slate-500 px-2">No credit card required • Get results in 60 seconds</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <div className="glass-effect rounded-2xl p-8 shadow-2xl border-2 border-white/50 animate-float">
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+                        <h3 className="font-semibold text-lg">Content Risk Analysis</h3>
+                        <div className="flex items-center space-x-2 text-cyan-600">
+                          <Clock className="w-4 h-4" />
+                          <span className="text-sm font-medium">60s scan</span>
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <div className="flex items-start space-x-3 p-3 bg-green-50 rounded-lg border border-green-200">
+                          <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="font-semibold text-green-900 text-sm">Original Content</p>
+                            <p className="text-xs text-green-700 mt-1">No infringement detected</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-start space-x-3 p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                          <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="font-semibold text-yellow-900 text-sm">Music License</p>
+                            <p className="text-xs text-yellow-700 mt-1">Verify commercial use rights</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-start space-x-3 p-3 bg-green-50 rounded-lg border border-green-200">
+                          <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="font-semibold text-green-900 text-sm">Platform Compliance</p>
+                            <p className="text-xs text-green-700 mt-1">YouTube guidelines met</p>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="pt-4 border-t border-slate-200">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold text-slate-700">Overall Risk Level:</span>
+                          <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm font-bold">Medium</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Problem Section */}
+          <section className="py-20 sm:py-32 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="text-center max-w-3xl mx-auto mb-16">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl mb-6">
+                  Creativity shouldn't come with <span className="gradient-text">legal anxiety</span>
+                </h2>
+                <p className="text-lg text-slate-600">The Creator's Dilemma</p>
+              </div>
+              
+              <div className="grid md:grid-cols-3 gap-8">
+                <div className="relative p-8 rounded-2xl border-2 border-red-100 bg-gradient-to-br from-red-50 to-white hover:border-red-200 transition-all duration-300">
+                  <div className="absolute top-4 right-4">
+                    <Lock className="w-8 h-8 text-red-400" />
+                  </div>
+                  <h3 className="font-display text-2xl mb-4 text-slate-900">Licensing Complexity</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    Confused by commercial-use rules for music, fonts, and templates? One wrong assumption can lead to takedowns and lost income.
+                  </p>
+                </div>
+                
+                <div className="relative p-8 rounded-2xl border-2 border-orange-100 bg-gradient-to-br from-orange-50 to-white hover:border-orange-200 transition-all duration-300">
+                  <div className="absolute top-4 right-4">
+                    <AlertTriangle className="w-8 h-8 text-orange-400" />
+                  </div>
+                  <h3 className="font-display text-2xl mb-4 text-slate-900">Platform Policy Chaos</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    YouTube, TikTok, Instagram—different rules, inconsistent penalties. Navigating this maze is exhausting and risky.
+                  </p>
+                </div>
+                
+                <div className="relative p-8 rounded-2xl border-2 border-yellow-100 bg-gradient-to-br from-yellow-50 to-white hover:border-yellow-200 transition-all duration-300">
+                  <div className="absolute top-4 right-4">
+                    <FileSearch className="w-8 h-8 text-yellow-600" />
+                  </div>
+                  <h3 className="font-display text-2xl mb-4 text-slate-900">The 'Black Box' of Contracts</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    Unclear client terms and hidden risks lurk in every agreement. Fear of penalties drains your creative energy.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Solution Section */}
+          <section className="py-20 sm:py-32 bg-gradient-to-br from-slate-50 to-blue-50 noise-texture">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="text-center max-w-3xl mx-auto mb-16">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl mb-6">
+                  Your <span className="gradient-text">Shield</span> in the Digital Age
+                </h2>
+              </div>
+              
+              <div className="grid md:grid-cols-3 gap-8">
+                <div className="glass-effect p-8 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 group">
+                  <div className="w-14 h-14 bg-gradient-to-br from-blue-900 to-blue-700 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                    <Shield className="w-7 h-7 text-white" />
+                  </div>
+                  <h3 className="font-display text-2xl mb-4 text-slate-900">Reduce Risk</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    Minimize infringement claims and account penalties with proactive risk assessment before you publish.
+                  </p>
+                </div>
+                
+                <div className="glass-effect p-8 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 group">
+                  <div className="w-14 h-14 bg-gradient-to-br from-cyan-600 to-cyan-500 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                    <Zap className="w-7 h-7 text-white" />
+                  </div>
+                  <h3 className="font-display text-2xl mb-4 text-slate-900">Save Time</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    Automate rule comprehension. No more digging through endless Terms of Service documents.
+                  </p>
+                </div>
+                
+                <div className="glass-effect p-8 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 group">
+                  <div className="w-14 h-14 bg-gradient-to-br from-blue-800 to-cyan-600 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                    <Users className="w-7 h-7 text-white" />
+                  </div>
+                  <h3 className="font-display text-2xl mb-4 text-slate-900">Build Trust</h3>
+                  <p className="text-slate-600 leading-relaxed">
+                    Professionalize your delivery to clients with clean rights audits and comprehensive documentation.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Pricing */}
+          <section id="pricing" className="py-20 sm:py-32 bg-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="text-center max-w-3xl mx-auto mb-16">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl mb-6">
+                  Choose Your <span className="gradient-text">Protection Plan</span>
+                </h2>
+                <p className="text-lg text-slate-600">
+                  Start free, upgrade when you're ready
+                </p>
+              </div>
+              
+              <div className="grid md:grid-cols-3 gap-8">
+                {pricingTiers.map((tier, index) => (
+                  <div 
+                    key={index}
+                    className={`rounded-2xl p-8 transition-all duration-300 ${
+                      tier.highlighted 
+                        ? 'bg-gradient-to-br from-blue-900 to-cyan-700 text-white shadow-2xl scale-105 border-4 border-cyan-400' 
+                        : 'bg-slate-50 border-2 border-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    {tier.highlighted && (
+                      <div className="inline-block bg-cyan-400 text-blue-900 px-3 py-1 rounded-full text-xs font-bold mb-4">
+                        MOST POPULAR
+                      </div>
+                    )}
+                    
+                    <h3 className={`font-display text-2xl mb-2 ${tier.highlighted ? 'text-white' : 'text-slate-900'}`}>
+                      {tier.name}
+                    </h3>
+                    <p className={`text-sm mb-6 ${tier.highlighted ? 'text-blue-100' : 'text-slate-600'}`}>
+                      {tier.description}
+                    </p>
+                    
+                    <div className="mb-6">
+                      <span className={`font-display text-5xl ${tier.highlighted ? 'text-white' : 'text-slate-900'}`}>
+                        {tier.price}
+                      </span>
+                      {tier.period && (
+                        <span className={`text-lg ${tier.highlighted ? 'text-blue-100' : 'text-slate-600'}`}>
+                          {tier.period}
+                        </span>
+                      )}
+                    </div>
+                    
+                    <ul className="space-y-3 mb-8">
+                      {tier.features.map((feature, featureIndex) => (
+                        <li key={featureIndex} className="flex items-start space-x-3">
+                          <CheckCircle2 className={`w-5 h-5 mt-0.5 flex-shrink-0 ${
+                            tier.highlighted ? 'text-cyan-300' : 'text-blue-900'
+                          }`} />
+                          <span className={`text-sm ${tier.highlighted ? 'text-blue-50' : 'text-slate-700'}`}>
+                            {feature}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    
+                    <button className={`w-full py-3 rounded-lg font-semibold transition-all duration-300 ${
+                      tier.highlighted
+                        ? 'bg-white text-blue-900 hover:bg-blue-50 hover:shadow-lg'
+                        : 'bg-blue-900 text-white hover:bg-blue-800 hover:shadow-lg'
+                    }`}>
+                      {tier.cta}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Footer */}
+          <footer className="bg-slate-900 text-slate-400 py-12">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid md:grid-cols-4 gap-8 mb-12">
+                <div>
+                  <div className="flex items-center space-x-2 mb-4">
+                    <Shield className="w-6 h-6 text-cyan-400" />
+                    <span className="font-display text-xl font-bold text-white">RightsLens AI</span>
+                  </div>
+                  <p className="text-sm text-slate-500 leading-relaxed">
+                    Empowering creators with AI-powered legal intelligence.
+                  </p>
+                </div>
+                
+                <div>
+                  <h4 className="font-semibold text-white mb-4">Product</h4>
+                  <ul className="space-y-2 text-sm">
+                    <li><a href="#features" className="hover:text-cyan-400 transition">Features</a></li>
+                    <li><a href="#pricing" className="hover:text-cyan-400 transition">Pricing</a></li>
+                    <li><a href="#" className="hover:text-cyan-400 transition">API</a></li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h4 className="font-semibold text-white mb-4">Resources</h4>
+                  <ul className="space-y-2 text-sm">
+                    <li><a href="#" className="hover:text-cyan-400 transition">Documentation</a></li>
+                    <li><a href="#" className="hover:text-cyan-400 transition">Blog</a></li>
+                    <li><a href="#" className="hover:text-cyan-400 transition">Case Studies</a></li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h4 className="font-semibold text-white mb-4">Legal</h4>
+                  <ul className="space-y-2 text-sm">
+                    <li><a href="#" className="hover:text-cyan-400 transition">Privacy Policy</a></li>
+                    <li><a href="#" className="hover:text-cyan-400 transition">Terms of Service</a></li>
+                    <li><a href="#" className="hover:text-cyan-400 transition">Legal Disclaimer</a></li>
+                  </ul>
+                </div>
+              </div>
+              
+              <div className="border-t border-slate-800 pt-8">
+                <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                  <p className="text-sm text-slate-500">
+                    © 2024 RightsLens AI. All rights reserved.
+                  </p>
+                  <p className="text-xs text-slate-600 max-w-md text-center md:text-right">
+                    <strong>Disclaimer:</strong> RightsLens AI provides informational tools and is not a substitute for professional legal advice. Always consult a qualified attorney for legal matters.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<RightsLensLanding />, document.getElementById('root'));
+  </script>
+</body>
+</html>
